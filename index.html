@@ -15,18 +15,20 @@
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; }
   body { background: var(--bg); color: var(--text); font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; display: flex; }
-  aside { width: 300px; flex: none; background: var(--panel); border-right: 1px solid var(--line); overflow-y: auto; padding: 14px 16px 24px; }
+  aside { width: 310px; flex: none; background: var(--panel); border-right: 1px solid var(--line); overflow-y: auto; padding: 14px 16px 24px; }
   main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
   h1 { font-size: 15px; margin: 0 0 12px; }
-  h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 18px 0 8px; font-weight: 600; }
+  h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 20px 0 8px; font-weight: 600; }
   .row { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; margin-bottom: 8px; }
   .row label { grid-column: 1; }
   .row output { grid-column: 2; font-variant-numeric: tabular-nums; color: var(--muted); min-width: 3.5em; text-align: right; }
   .row input[type=range] { grid-column: 1 / span 2; width: 100%; accent-color: var(--accent); }
   .check { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .check input { accent-color: var(--accent); }
   .hint { color: var(--muted); font-size: 11.5px; margin: -2px 0 10px; }
-  select, button, input[type=file] { font: inherit; }
+  select, button, input[type=file], textarea { font: inherit; }
   select { width: 100%; padding: 4px 6px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; margin-bottom: 6px; }
+  textarea { width: 100%; min-height: 64px; resize: vertical; padding: 6px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; }
   button { padding: 6px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--text); cursor: pointer; }
   button:hover:not(:disabled) { border-color: var(--accent); }
   button:disabled { opacity: .45; cursor: default; }
@@ -34,8 +36,10 @@
   .inline { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
   .inline select { margin: 0; flex: 1; }
   .inline label { white-space: nowrap; color: var(--muted); }
-  #stage { flex: 1; display: flex; align-items: center; justify-content: center; overflow: auto; background: var(--canvas-bg); position: relative; }
-  #out { image-rendering: pixelated; image-rendering: crisp-edges; box-shadow: 0 0 0 1px var(--line); background: #fff; }
+  .inline input[type=color] { width: 34px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: none; flex: none; }
+  .group { border-left: 2px solid var(--line); padding-left: 10px; margin-bottom: 6px; }
+  #stage { flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; background: var(--canvas-bg); position: relative; }
+  #out { box-shadow: 0 0 0 1px var(--line); background: #fff; display: block; }
   #drop { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 15px; text-align: center; pointer-events: none; }
   #stage.dragover { outline: 3px dashed var(--accent); outline-offset: -10px; }
   #transport { display: none; gap: 8px; align-items: center; padding: 8px 14px; border-top: 1px solid var(--line); background: var(--panel); }
@@ -43,10 +47,12 @@
   #transport input { flex: 1; accent-color: var(--accent); }
   #time { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--muted); min-width: 92px; text-align: right; }
   #info { padding: 8px 14px; border-top: 1px solid var(--line); background: var(--panel); font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--muted); }
-  #palette { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 4px; }
-  #palette span { width: 16px; height: 16px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.15); }
-  .videoOnly { display: none; }
-  body.isVideo .videoOnly { display: block; }
+  #palette { display: flex; flex-wrap: wrap; gap: 2px; margin: 4px 0 8px; }
+  #palette span { width: 16px; height: 16px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.18); }
+  body.palCustom #palette span { cursor: pointer; }
+  .videoOnly, .customOnly { display: none; }
+  body.isVideo .videoOnly, body.palCustom .customOnly { display: block; }
+  body.palCustom .autoOnly { display: none; }
   @media (max-width: 700px) { body { flex-direction: column; } aside { width: auto; max-height: 50vh; border-right: 0; border-bottom: 1px solid var(--line); } }
 </style>
 </head>
@@ -63,47 +69,80 @@
     <button id="presetDel" disabled>Delete</button>
   </div>
 
-  <h2>Size</h2>
+  <h2>Pixels</h2>
   <div class="row"><label for="width">Width (px)</label><output id="widthV"></output><input type="range" id="width" min="16" max="480" value="200"></div>
+  <div class="check"><input type="checkbox" id="sharp" checked><label for="sharp">Sharp pixels</label></div>
+  <p class="hint">Each pixel takes the most common colour in its area instead of the average, so neighbouring colours don't blend into in-between tones.</p>
 
   <h2>Colours</h2>
-  <div class="row"><label for="colors">Palette size</label><output id="colorsV"></output><input type="range" id="colors" min="2" max="32" value="8"></div>
-  <div class="check"><input type="checkbox" id="gray"><label for="gray">Grayscale</label></div>
+  <select id="palMode">
+    <option value="auto">Palette: automatic (from image)</option>
+    <option value="custom">Palette: custom</option>
+  </select>
+  <div class="autoOnly">
+    <div class="row"><label for="colors">Palette size</label><output id="colorsV"></output><input type="range" id="colors" min="2" max="128" value="12"></div>
+  </div>
+  <div id="palette"></div>
+  <div class="customOnly">
+    <select id="palLoad"></select>
+    <textarea id="customPal" spellcheck="false">#1a1a1a #6b6b6b #b5b5b5 #f0f0f0</textarea>
+    <div class="btns" style="margin-top:6px">
+      <button id="palAdd">+ Add colour</button>
+      <button id="palFromAuto">Copy automatic palette</button>
+    </div>
+    <p class="hint">Click a swatch to change it, Shift+click to remove it. Or type / paste hex codes.</p>
+  </div>
+  <input type="color" id="swatchPick" style="position:absolute;opacity:0;pointer-events:none;width:0;height:0">
+  <div class="check"><input type="checkbox" id="gray"><label for="gray">Grayscale image</label></div>
   <div class="row"><label for="contrast">Contrast</label><output id="contrastV"></output><input type="range" id="contrast" min="-100" max="100" value="0"></div>
   <div class="row"><label for="bright">Brightness</label><output id="brightV"></output><input type="range" id="bright" min="-100" max="100" value="0"></div>
   <div class="row"><label for="sat">Saturation</label><output id="satV"></output><input type="range" id="sat" min="0" max="200" value="100"></div>
-  <div id="palette"></div>
-  <p class="hint videoOnly" style="margin-top:6px">For video the palette is built from frames across the whole clip, so colours stay put.</p>
+  <p class="hint videoOnly">For video the automatic palette is built from frames across the whole clip, so colours stay put.</p>
 
-  <h2>Edges (detected at full resolution)</h2>
-  <div class="check"><input type="checkbox" id="edges" checked><label for="edges">Draw outlines</label></div>
-  <div class="row"><label for="blur">Smoothing</label><output id="blurV"></output><input type="range" id="blur" min="0" max="5" step="0.1" value="1.6"></div>
-  <div class="row"><label for="thr">Threshold</label><output id="thrV"></output><input type="range" id="thr" min="5" max="200" value="45"></div>
-  <div class="row"><label for="minlen">Min line length</label><output id="minlenV"></output><input type="range" id="minlen" min="0" max="400" value="40"></div>
-  <p class="hint">These three define <em>which</em> lines exist. They are computed on the original image, so changing size or colours never moves them.</p>
+  <h2>Outlines</h2>
+  <div class="check"><input type="checkbox" id="oOn" checked><label for="oOn">Draw outlines (main shapes)</label></div>
+  <div class="group">
+    <div class="row"><label for="oBlur">Smoothing</label><output id="oBlurV"></output><input type="range" id="oBlur" min="0" max="6" step="0.1" value="2.2"></div>
+    <div class="row"><label for="oThr">Threshold</label><output id="oThrV"></output><input type="range" id="oThr" min="5" max="200" value="55"></div>
+    <div class="row"><label for="oMin">Min line length</label><output id="oMinV"></output><input type="range" id="oMin" min="0" max="400" value="60"></div>
+    <div class="inline"><label for="oThick">Thickness</label><select id="oThick"><option value="1">1 px</option><option value="2">2 px</option></select></div>
+    <div class="inline"><label for="oColor">Colour</label>
+      <select id="oColor"><option value="1">1 shade darker</option><option value="2" selected>2 shades darker</option><option value="3">3 shades darker</option><option value="99">Darkest palette colour</option><option value="custom">Custom colour</option></select>
+      <input type="color" id="oCustom" value="#151515">
+    </div>
+  </div>
+
+  <h2>Inner lines</h2>
+  <div class="check"><input type="checkbox" id="iOn"><label for="iOn">Draw inner lines (details)</label></div>
+  <div class="group">
+    <div class="row"><label for="iBlur">Smoothing</label><output id="iBlurV"></output><input type="range" id="iBlur" min="0" max="6" step="0.1" value="1.0"></div>
+    <div class="row"><label for="iThr">Threshold</label><output id="iThrV"></output><input type="range" id="iThr" min="5" max="200" value="28"></div>
+    <div class="row"><label for="iMin">Min line length</label><output id="iMinV"></output><input type="range" id="iMin" min="0" max="400" value="15"></div>
+    <div class="inline"><label for="iColor">Colour</label>
+      <select id="iColor"><option value="1" selected>1 shade darker</option><option value="2">2 shades darker</option><option value="3">3 shades darker</option><option value="99">Darkest palette colour</option><option value="custom">Custom colour</option></select>
+      <input type="color" id="iCustom" value="#555555">
+    </div>
+    <p class="hint">Finer detail lines inside shapes. Where an outline is already drawn it wins, so lines never double up.</p>
+  </div>
+
+  <h2>Line shape</h2>
   <div class="row"><label for="fill">Line pickup</label><output id="fillV"></output><input type="range" id="fill" min="0.1" max="1.5" step="0.05" value="0.5"></div>
-  <p class="hint">How much of a cell a line must cross to become an outline pixel.</p>
+  <p class="hint">How much of a pixel's area a line must cross to become a line pixel. All lines are found on the original image, so changing width or colours never moves them.</p>
   <div class="check"><input type="checkbox" id="thin" checked><label for="thin">Thin to 1px lines</label></div>
-  <label for="lineStyle">Line colour</label>
-  <select id="lineStyle">
-    <option value="1">1 palette shade darker</option>
-    <option value="2">2 palette shades darker</option>
-    <option value="99">Darkest palette colour</option>
-  </select>
 
   <div class="videoOnly">
     <h2>Video</h2>
     <div class="row"><label for="stab">Anti-flicker</label><output id="stabV"></output><input type="range" id="stab" min="0" max="1" step="0.05" value="0.5"></div>
-    <p class="hint">Pixels and outlines only change when the new frame differs clearly from the last one. Higher = steadier but slower to react.</p>
+    <p class="hint">Pixels and lines only change when the new frame differs clearly from the last one. Higher = steadier but slower to react.</p>
     <div class="row"><label for="maxres">Analysis resolution</label><output id="maxresV"></output><input type="range" id="maxres" min="240" max="1600" step="40" value="720"></div>
-    <p class="hint">Long side of the frame used for edge detection. Lower = faster playback.</p>
+    <p class="hint">Long side of the frame used for line detection. Lower = faster playback.</p>
   </div>
 
   <h2>View</h2>
   <select id="view">
     <option value="pixel">Pixel art</option>
-    <option value="cells">Pixel art + outline cells (red)</option>
-    <option value="edges">Edge map (full res)</option>
+    <option value="cells">Pixel art + line pixels (red = outline, blue = inner)</option>
+    <option value="edges">Detected lines (full res)</option>
     <option value="source">Source</option>
   </select>
 
@@ -138,19 +177,43 @@
 <script>
 const $ = id => document.getElementById(id);
 const MAXDIM = 1600;           // still images are capped to this for speed
-const CONTROLS = ['width','colors','gray','contrast','bright','sat','edges','blur','thr','minlen','fill','thin','lineStyle','stab','maxres','view'];
-const SLIDERS  = ['width','colors','contrast','bright','sat','blur','thr','minlen','fill','stab','maxres'];
-const STORE_SETTINGS = 'pxart-settings-v2', STORE_PRESETS = 'pxart-presets';
+const CONTROLS = ['width','sharp','palMode','colors','customPal','gray','contrast','bright','sat',
+  'oOn','oBlur','oThr','oMin','oThick','oColor','oCustom','iOn','iBlur','iThr','iMin','iColor','iCustom',
+  'fill','thin','stab','maxres','view'];
+const SLIDERS  = ['width','colors','contrast','bright','sat','oBlur','oThr','oMin','iBlur','iThr','iMin','fill','stab','maxres'];
+const STORE_SETTINGS = 'pxart-settings-v3', STORE_PRESETS = 'pxart-presets';
+const OLD_IDS = { edges: 'oOn', blur: 'oBlur', thr: 'oThr', minlen: 'oMin', lineStyle: 'oColor' };
 const DEFAULTS = {};
 let src = null;                // {w,h,data,frameId}
 let frameCounter = 0;
-let palSamples = null;         // RGBA samples used to build the palette (video: frames across the clip)
-let edgeCache = { key: null, edge: null };
-let palCache  = { key: null, pal: null, shownKey: null };
+let palSamples = null;         // RGBA samples for the automatic palette (video: frames across the clip)
+const edgeCache = { o: { key: null, edge: null }, i: { key: null, edge: null } };
+let palCache  = { key: null, pal: null, near: null, dark: null, shownKey: null };
+let pmapCache = { key: null, map: null };
 let tState = { frameId: -1, prev: null, last: null };   // temporal (anti-flicker) state
 let lastOut = null;            // {w,h,data}
 let isVideo = false, exporting = false, recorder = null, recCanvas = null;
 const video = $('video');
+const lum = p => 0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2];
+const hexToRgb = h => { h = h.replace('#', ''); if (h.length === 3) h = h.split('').map(c => c + c).join(''); const n = parseInt(h, 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+const rgbToHex = p => '#' + p.map(v => v.toString(16).padStart(2, '0')).join('');
+const parseHexList = str => (str.match(/#?\b[0-9a-f]{6}\b|#[0-9a-f]{3}\b/gi) || []).map(h => rgbToHex(hexToRgb(h)));
+
+// ---------- built-in palettes (original colour sets) ----------
+const PALETTES = {
+  'Grayscale 4':   '#1a1a1a #6b6b6b #b5b5b5 #f0f0f0',
+  'Grayscale 8':   '#111111 #2e2e2e #4d4d4d #6e6e6e #909090 #b3b3b3 #d6d6d6 #f7f7f7',
+  'Grayscale 16':  Array.from({ length: 16 }, (_, i) => rgbToHex([1, 1, 1].map(() => Math.round(12 + i * 15.4)))).join(' '),
+  'Retro green 4': '#0f2a1a #3a6b35 #8db35a #d6e8a0',
+  'Sepia 6':       '#2b1d14 #5a3e2b #8a6a4a #b8987a #dcc7a8 #f4ead8',
+  'Night blue 6':  '#0b1020 #1d2a4d #33507a #5b7fa8 #9cb8d6 #e2ecf5',
+  'Sunset 8':      '#1e1028 #4a1f3d #8a2f45 #c8553d #e88a45 #f4c06a #f8e3a3 #fff6e0',
+  'Pastel 8':      '#5b5370 #8e8aa8 #a8d5ba #f6c6c7 #fbe3b0 #b8d8f0 #e8d0f0 #fdfaf2',
+  'Earth 8':       '#1f1a14 #4a3b2a #6e5a3a #8a7a4a #5f7a3a #9aab6a #c9b98a #ece2c6',
+  'Neon 8':        '#0a0614 #2a1450 #ff2a6d #ff9e2a #f5f52a #2affb8 #2ac8ff #f0f0ff',
+  'Office 12':     '#1c1d21 #3b3e45 #5d6370 #8a909c #b9bec7 #e4e6ea #f7f6f2 #6b4f3a #a07c5a #d8c3a0 #4f6b8a #7f9a6a',
+  'Muted 16':      '#1b1c22 #3a3640 #5e5560 #8a7f86 #b8aeb0 #e6e0dc #4a3a32 #7a5a46 #a8805e #d0b080 #3e4a3a #637a52 #93a874 #3a4a5e #5e7894 #a0b8cc',
+};
 
 // ---------- settings ----------
 function S() {
@@ -158,25 +221,41 @@ function S() {
   for (const id of CONTROLS) { const el = $(id); o[id] = el.type === 'checkbox' ? el.checked : (el.type === 'range' ? +el.value : el.value); }
   return o;
 }
+function migrate(o) { o = { ...o }; for (const k in OLD_IDS) if (k in o && !(OLD_IDS[k] in o)) { o[OLD_IDS[k]] = o[k]; delete o[k]; } return o; }
 function saveSettings() { try { localStorage.setItem(STORE_SETTINGS, JSON.stringify(S())); } catch (e) {} }
-function loadSettings() { try { const o = JSON.parse(localStorage.getItem(STORE_SETTINGS) || 'null'); if (o) applySettings(o); } catch (e) {} }
+function loadSettings() {
+  try { const o = JSON.parse(localStorage.getItem(STORE_SETTINGS) || localStorage.getItem('pxart-settings-v2') || 'null'); if (o) applySettings(migrate(o)); } catch (e) {}
+}
 function applySettings(o) {
   for (const id of CONTROLS) if (id in o) { const el = $(id); if (el.type === 'checkbox') el.checked = o[id]; else el.value = o[id]; }
-  updateLabels();
+  updateLabels(); syncUI();
 }
 function updateLabels() { for (const id of SLIDERS) $(id + 'V').textContent = $(id).value; }
+function syncUI() {
+  document.body.classList.toggle('palCustom', $('palMode').value === 'custom');
+  $('oCustom').style.display = $('oColor').value === 'custom' ? '' : 'none';
+  $('iCustom').style.display = $('iColor').value === 'custom' ? '' : 'none';
+}
 
 // ---------- presets ----------
 const BUILTIN = {
   'Default':            {},
-  'Clean outlines':     { blur: 2.2, thr: 60, minlen: 80, fill: 0.5, thin: true, colors: 8, lineStyle: '1' },
-  'Detailed':           { width: 300, colors: 16, blur: 1.0, thr: 35, minlen: 20, fill: 0.45, thin: true },
-  'Chunky low-res':     { width: 110, colors: 6, contrast: 15, blur: 2.6, thr: 50, minlen: 100, fill: 0.35, thin: false, lineStyle: '2' },
-  'Grayscale 4 tones':  { gray: true, colors: 4, contrast: 10, blur: 1.8, thr: 50, minlen: 60, lineStyle: '1' },
-  'Grayscale 8 tones':  { gray: true, colors: 8, blur: 1.6, thr: 45, minlen: 40 },
-  'Vivid':              { colors: 12, sat: 150, contrast: 20, blur: 1.8, thr: 55, minlen: 60 },
-  'No outlines':        { edges: false, colors: 12 },
-  'Video – steady':     { width: 160, colors: 10, blur: 2.4, thr: 65, minlen: 100, fill: 0.55, stab: 0.7, maxres: 640 },
+  'Clean outlines':     { oBlur: 2.4, oThr: 60, oMin: 90, fill: 0.5, colors: 10 },
+  'Detailed':           { width: 300, colors: 24, oBlur: 1.8, oThr: 50, oMin: 50, iOn: true, iBlur: 0.8, iThr: 25, iMin: 12, fill: 0.45 },
+  'Ink comic':          { colors: 8, contrast: 25, sat: 120, oColor: '99', oThick: '2', oBlur: 2.4, oThr: 55, oMin: 80, iOn: true, iColor: '99', iBlur: 1.2, iThr: 35, iMin: 25 },
+  'Thick outlines':     { width: 160, oThick: '2', oColor: '99', oBlur: 2.8, oThr: 55, oMin: 100 },
+  'Chunky low-res':     { width: 110, colors: 6, contrast: 15, oBlur: 3, oThr: 50, oMin: 120, fill: 0.35, thin: false, oColor: '2' },
+  'Big palette (64)':   { width: 260, colors: 64, oColor: '1', oThr: 70 },
+  'Soft painterly':     { sharp: false, colors: 24, oOn: false },
+  'Vivid':              { colors: 12, sat: 150, contrast: 20, oThr: 60 },
+  'No lines':           { oOn: false, iOn: false, colors: 16 },
+  'Grayscale 4 tones':  { palMode: 'custom', customPal: PALETTES['Grayscale 4'], gray: true, contrast: 10, oColor: '1' },
+  'Grayscale 8 tones':  { palMode: 'custom', customPal: PALETTES['Grayscale 8'], gray: true },
+  'Retro handheld':     { width: 160, palMode: 'custom', customPal: PALETTES['Retro green 4'], gray: true, contrast: 10, oColor: '1', oBlur: 2.6 },
+  'Sepia photo':        { palMode: 'custom', customPal: PALETTES['Sepia 6'], gray: true, oColor: '1' },
+  'Night scene':        { palMode: 'custom', customPal: PALETTES['Night blue 6'], gray: true, contrast: 10, oColor: '99' },
+  'Sunset':             { palMode: 'custom', customPal: PALETTES['Sunset 8'], gray: true, contrast: 5 },
+  'Video – steady':     { width: 160, colors: 10, oBlur: 2.6, oThr: 65, oMin: 100, fill: 0.55, stab: 0.7, maxres: 640 },
 };
 function userPresets() { try { return JSON.parse(localStorage.getItem(STORE_PRESETS) || '{}'); } catch (e) { return {}; } }
 function setUserPresets(p) { try { localStorage.setItem(STORE_PRESETS, JSON.stringify(p)); } catch (e) { alert('Could not save presets (browser storage unavailable).'); } }
@@ -194,9 +273,9 @@ function buildPresetMenu(selected) {
 $('preset').addEventListener('change', () => {
   const v = $('preset').value; $('presetDel').disabled = !v.startsWith('u:');
   if (!v) return;
-  const p = v.startsWith('b:') ? { ...DEFAULTS, ...BUILTIN[v.slice(2)] } : { ...DEFAULTS, ...userPresets()[v.slice(2)] };
+  const p = v.startsWith('b:') ? { ...DEFAULTS, ...BUILTIN[v.slice(2)] } : { ...DEFAULTS, ...migrate(userPresets()[v.slice(2)]) };
   delete p.view;
-  applySettings(p); tState = { frameId: -1, prev: null, last: null }; schedule();
+  applySettings(p); resetTemporal(); schedule();
 });
 $('presetSave').onclick = () => {
   const name = (prompt('Preset name:') || '').trim(); if (!name) return;
@@ -209,6 +288,32 @@ $('presetDel').onclick = () => {
   const name = v.slice(2); if (!confirm(`Delete preset "${name}"?`)) return;
   const up = userPresets(); delete up[name]; setUserPresets(up); buildPresetMenu('');
 };
+function clearPresetSelection() { if ($('preset').value) { $('preset').value = ''; $('presetDel').disabled = true; } }
+
+// ---------- custom palette editor ----------
+(function buildPalLoad() {
+  const sel = $('palLoad'); sel.innerHTML = '<option value="">Load a palette…</option>';
+  for (const n of Object.keys(PALETTES)) sel.appendChild(new Option(n, n));
+})();
+function setCustomPal(list) { $('customPal').value = list.join(' '); clearPresetSelection(); schedule(); }
+$('palLoad').addEventListener('change', () => { const n = $('palLoad').value; if (!n) return; setCustomPal(parseHexList(PALETTES[n])); $('palLoad').value = ''; });
+$('palAdd').onclick = () => setCustomPal([...parseHexList($('customPal').value), '#808080']);
+$('palFromAuto').onclick = () => {
+  if (!src) return;
+  const s = S(); const pal = computePalette(s.colors, makeAdjust(s), palSamples || src.data);
+  $('palMode').value = 'custom'; syncUI(); setCustomPal(pal.map(rgbToHex));
+};
+let editingSwatch = -1;
+$('palette').addEventListener('click', e => {
+  if ($('palMode').value !== 'custom' || e.target.tagName !== 'SPAN') return;
+  const i = +e.target.dataset.i, list = parseHexList($('customPal').value);
+  if (e.shiftKey) { if (list.length > 1) { list.splice(i, 1); setCustomPal(list); } return; }
+  editingSwatch = i; $('swatchPick').value = list[i]; $('swatchPick').click();
+});
+$('swatchPick').addEventListener('input', () => {
+  const list = parseHexList($('customPal').value);
+  if (editingSwatch >= 0 && editingSwatch < list.length) { list[editingSwatch] = $('swatchPick').value; setCustomPal(list); }
+});
 
 // ---------- loading ----------
 function setSource(w, h, data) { src = { w, h, data, frameId: ++frameCounter }; }
@@ -220,7 +325,7 @@ function loadImage(img) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0, w, h);
   setSource(w, h, ctx.getImageData(0, 0, w, h).data);
-  palSamples = null; edgeCache.key = null; palCache.key = null; resetTemporal();
+  palSamples = null; palCache.key = null; resetTemporal();
   $('drop').style.display = 'none';
   schedule();
 }
@@ -237,7 +342,10 @@ const stage = $('stage');
 stage.addEventListener('dragover', e => { e.preventDefault(); stage.classList.add('dragover'); });
 stage.addEventListener('dragleave', () => stage.classList.remove('dragover'));
 stage.addEventListener('drop', e => { e.preventDefault(); stage.classList.remove('dragover'); loadFile(e.dataTransfer.files[0]); });
-window.addEventListener('paste', e => { for (const it of e.clipboardData.items) if (it.type.startsWith('image/')) { loadFile(it.getAsFile()); break; } });
+window.addEventListener('paste', e => {
+  if (e.target === $('customPal')) return;
+  for (const it of e.clipboardData.items) if (it.type.startsWith('image/')) { loadFile(it.getAsFile()); break; }
+});
 
 // ---------- video ----------
 const grab = document.createElement('canvas'), gctx = grab.getContext('2d', { willReadFrequently: true });
@@ -260,7 +368,6 @@ function seek(t) {
   });
 }
 async function sampleVideoPalette(n) {
-  // small frames spread across the whole clip -> one palette for the entire video
   const s = Math.min(1, 200 / Math.max(video.videoWidth, video.videoHeight));
   const w = Math.max(1, Math.round(video.videoWidth * s)), h = Math.max(1, Math.round(video.videoHeight * s));
   const c = document.createElement('canvas'); c.width = w; c.height = h; const cx = c.getContext('2d', { willReadFrequently: true });
@@ -278,9 +385,17 @@ async function loadVideo(f) {
   video.src = url;
   try { await new Promise((res, rej) => { video.onloadeddata = res; video.onerror = () => rej(new Error('This browser cannot decode that video format.')); }); }
   catch (e) { alert(e.message); return; }
+  if (!isFinite(video.duration)) {   // WebMs from screen/browser recorders often have no duration: seek to the end to find it
+    await new Promise(res => {
+      const done = () => { if (isFinite(video.duration)) { video.removeEventListener('durationchange', done); res(); } };
+      video.addEventListener('durationchange', done); video.currentTime = 1e7;
+      setTimeout(res, 5000);
+    });
+    if (!isFinite(video.duration)) { alert('Could not read the length of this video.'); return; }
+  }
   isVideo = true; document.body.classList.add('isVideo'); $('transport').classList.add('on'); $('drop').style.display = 'none';
   palSamples = await sampleVideoPalette(12);
-  palCache.key = null; edgeCache.key = null; resetTemporal();
+  palCache.key = null; resetTemporal();
   await seek(0); grabVideoFrame(); render(); updateTime();
 }
 function stopVideo() {
@@ -321,6 +436,32 @@ function makeAdjust(s) {
     out[0] = r < 0 ? 0 : r > 255 ? 255 : r; out[1] = g < 0 ? 0 : g > 255 ? 255 : g; out[2] = bl < 0 ? 0 : bl > 255 ? 255 : bl;
   };
 }
+const dist = (r, g, b, p) => { const dr = r - p[0], dg = g - p[1], db = b - p[2]; return dr * dr * 0.3 + dg * dg * 0.59 + db * db * 0.11; };
+// nearest palette colour with a lazily-filled 6-bit-per-channel lookup table (fast even for 128 colours)
+function makeNearest(pal) {
+  const lut = new Int16Array(1 << 18).fill(-1);
+  return (r, g, b) => {
+    const key = ((r >> 2) << 12) | ((g >> 2) << 6) | (b >> 2);
+    let v = lut[key];
+    if (v < 0) { const cr = (r >> 2) * 4 + 2, cg = (g >> 2) * 4 + 2, cb = (b >> 2) * 4 + 2; let bd = Infinity; v = 0;
+      for (let c = 0; c < pal.length; c++) { const d = dist(cr, cg, cb, pal[c]); if (d < bd) { bd = d; v = c; } }
+      lut[key] = v; }
+    return v;
+  };
+}
+// for each palette entry, the palette colour to use as an "n shades darker" line colour
+function makeDarkTable(pal, near) {
+  const t = {};
+  for (const steps of [1, 2, 3]) {
+    t[steps] = pal.map((p, c) => {
+      const f = Math.pow(0.72, steps);
+      let d = near(Math.round(p[0] * f), Math.round(p[1] * f), Math.round(p[2] * f));
+      if (lum(pal[d]) >= lum(p)) d = Math.max(0, c - steps);   // palette sorted dark -> light
+      return d;
+    });
+  }
+  return t;
+}
 
 // ---------- edges (Canny on the full-res source) ----------
 function gaussian(L, w, h, sigma) {
@@ -339,8 +480,7 @@ function gaussian(L, w, h, sigma) {
 }
 function computeEdges(sigma, high, minLen) {
   const { w, h, data } = src, n = w * h;
-  // video: keep smoothing / line length in the same units whatever the analysis resolution
-  if (isVideo) {
+  if (isVideo) {   // keep smoothing / line length in the same units whatever the analysis resolution
     const rs = Math.max(w, h) / Math.min(MAXDIM, Math.max(video.videoWidth, video.videoHeight));
     sigma *= rs; minLen = Math.round(minLen * rs);
   }
@@ -386,16 +526,22 @@ function computeEdges(sigma, high, minLen) {
   }
   return edge;
 }
+function getEdges(layer, sigma, high, minLen) {
+  const c = edgeCache[layer], key = [src.frameId, sigma, high, minLen].join('|');
+  if (c.key !== key) { c.edge = computeEdges(sigma, high, minLen); c.key = key; }
+  return c.edge;
+}
 
-// ---------- palette (deterministic k-means) ----------
+// ---------- automatic palette (deterministic k-means) ----------
 function computePalette(k, adjust, data) {
   const n = data.length / 4;
-  const step = Math.max(1, Math.floor(n / 40000)), m = Math.floor(n / step);
+  const target = k > 32 ? 25000 : 40000;
+  const step = Math.max(1, Math.floor(n / target)), m = Math.floor(n / step);
   const px = new Float32Array(m * 3), t = [0, 0, 0];
   for (let s = 0, i = 0; s < m; s++, i += step) { adjust(data[i*4], data[i*4+1], data[i*4+2], t); px[s*3] = t[0]; px[s*3+1] = t[1]; px[s*3+2] = t[2]; }
-  const lum = new Float32Array(m), order = new Uint32Array(m);
-  for (let s = 0; s < m; s++) { lum[s] = 0.299*px[s*3] + 0.587*px[s*3+1] + 0.114*px[s*3+2]; order[s] = s; }
-  order.sort((a, b) => lum[a] - lum[b]);
+  const L = new Float32Array(m), order = new Uint32Array(m);
+  for (let s = 0; s < m; s++) { L[s] = 0.299*px[s*3] + 0.587*px[s*3+1] + 0.114*px[s*3+2]; order[s] = s; }
+  order.sort((a, b) => L[a] - L[b]);
   const C = new Float32Array(k * 3);
   for (let c = 0; c < k; c++) { const s = order[Math.min(m - 1, Math.floor((c + 0.5) / k * m))]; C[c*3] = px[s*3]; C[c*3+1] = px[s*3+1]; C[c*3+2] = px[s*3+2]; }
   const sum = new Float64Array(k * 4);
@@ -411,11 +557,11 @@ function computePalette(k, adjust, data) {
   const pal = [];
   for (let c = 0; c < k; c++) pal.push([Math.round(C[c*3]), Math.round(C[c*3+1]), Math.round(C[c*3+2])]);
   const uniq = [...new Map(pal.map(p => [p.join(','), p])).values()];
-  uniq.sort((a, b) => (0.299*a[0]+0.587*a[1]+0.114*a[2]) - (0.299*b[0]+0.587*b[1]+0.114*b[2]));
+  uniq.sort((a, b) => lum(a) - lum(b));
   return uniq;
 }
 
-// ---------- Zhang-Suen thinning ----------
+// ---------- low-res line helpers ----------
 function thin(img, w, h) {
   const del = []; let changed = true;
   const P = (x, y) => (x < 0 || y < 0 || x >= w || y >= h) ? 0 : img[y * w + x];
@@ -436,112 +582,160 @@ function thin(img, w, h) {
     }
   }
 }
+function thicken(img, w, h) {   // 1px -> 2px: grow right and down
+  const src2 = img.slice();
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (src2[y * w + x]) {
+    if (x + 1 < w) img[y * w + x + 1] = 1;
+    if (y + 1 < h) img[(y + 1) * w + x] = 1;
+    if (x + 1 < w && y + 1 < h) img[(y + 1) * w + x + 1] = 1;
+  }
+}
 
 // ---------- main render ----------
+const offscreen = document.createElement('canvas');
 function render() {
-  updateLabels(); saveSettings();
+  updateLabels(); syncUI(); saveSettings();
   if (!src) return;
   const s = S();
   const adjust = makeAdjust(s);
+  const ak = [s.gray, s.contrast, s.bright, s.sat].join('|');
 
-  const pk = [s.colors, s.gray, s.contrast, s.bright, s.sat].join('|');
-  if (palCache.key !== pk) { palCache.pal = computePalette(s.colors, adjust, palSamples || src.data); palCache.key = pk; }
-  const pal = palCache.pal;
-
-  const ek = [src.frameId, s.blur, s.thr, s.minlen].join('|');
-  if (s.edges || s.view === 'edges' || s.view === 'cells') {
-    if (edgeCache.key !== ek) { edgeCache.edge = computeEdges(s.blur, s.thr, s.minlen); edgeCache.key = ek; }
+  // palette
+  const pk = s.palMode === 'auto' ? 'a|' + s.colors + '|' + ak : 'c|' + s.customPal;
+  if (palCache.key !== pk) {
+    let pal;
+    if (s.palMode === 'auto') pal = computePalette(s.colors, adjust, palSamples || src.data);
+    else { pal = parseHexList(s.customPal).map(hexToRgb); pal = [...new Map(pal.map(p => [p.join(','), p])).values()].sort((a, b) => lum(a) - lum(b)); }
+    if (!pal.length) pal = [[0, 0, 0], [255, 255, 255]];
+    palCache.pal = pal; palCache.key = pk; palCache.near = makeNearest(pal); palCache.dark = makeDarkTable(pal, palCache.near);
   }
-  const edge = edgeCache.key === ek ? edgeCache.edge : null;
+  const { pal, near, dark } = palCache, K = pal.length;
+
+  // per-source-pixel palette index (sharp mode) — independent of width, so the width slider stays fast
+  let pmap = null;
+  if (s.sharp) {
+    const mk = pk + '#' + ak + '#' + src.frameId;
+    if (pmapCache.key !== mk) {
+      const n = src.w * src.h, d = src.data, m = new Uint8Array(n), t = [0, 0, 0];
+      for (let i = 0; i < n; i++) { adjust(d[i*4], d[i*4+1], d[i*4+2], t); m[i] = near(t[0] | 0, t[1] | 0, t[2] | 0); }
+      pmapCache.map = m; pmapCache.key = mk;
+    }
+    pmap = pmapCache.map;
+  }
+
+  // lines
+  const needE = s.view === 'edges' || s.view === 'cells';
+  const eO = (s.oOn || needE) ? getEdges('o', s.oBlur, s.oThr, s.oMin) : null;
+  const eI = (s.iOn || needE) ? getEdges('i', s.iBlur, s.iThr, s.iMin) : null;
 
   const { w: sw, h: sh, data } = src;
   const W = Math.min(s.width, sw), csx = sw / W, H = Math.max(1, Math.round(sh / csx)), csy = sh / H;
 
-  // temporal state: compare against the previous *distinct* frame (re-renders of the same frame are deterministic)
+  // temporal state: compare against the previous *distinct* frame (re-renders of the same frame stay deterministic)
+  const sig = [W, H, pk, ak, s.sharp, s.oOn, s.oBlur, s.oThr, s.oMin, s.iOn, s.iBlur, s.iThr, s.iMin].join('|');
   let prev = null;
   if (isVideo && s.stab > 0) {
     if (tState.frameId !== src.frameId) { tState.prev = tState.last; tState.frameId = src.frameId; }
-    prev = tState.prev;
-    if (prev && (prev.W !== W || prev.H !== H || prev.pk !== pk || prev.ek !== ek.slice(ek.indexOf('|')))) prev = null;
+    prev = tState.prev && tState.prev.sig === sig ? tState.prev : null;
   }
   const a = s.stab * 0.85, keep = 1 + 3 * s.stab, keepAbs = 60 * s.stab;
 
-  const idx = new Uint8Array(W * H), cell = new Uint8Array(W * H), t = [0, 0, 0];
-  const colArr = new Float32Array(W * H * 3), covArr = new Float32Array(W * H);
+  const N = W * H, idx = new Uint8Array(N), cellO = new Uint8Array(N), cellI = new Uint8Array(N), t = [0, 0, 0];
+  const colArr = new Float32Array(N * 3), covO = new Float32Array(N), covI = new Float32Array(N);
+  const hist = new Uint32Array(K);
   for (let cy = 0; cy < H; cy++) {
     const y0 = Math.floor(cy * csy), y1 = Math.max(y0 + 1, Math.floor((cy + 1) * csy));
     for (let cx = 0; cx < W; cx++) {
       const x0 = Math.floor(cx * csx), x1 = Math.max(x0 + 1, Math.floor((cx + 1) * csx));
-      let r = 0, g = 0, b = 0, e = 0, cnt = 0;
-      for (let y = y0; y < y1; y++) { let i = y * sw + x0;
-        for (let x = x0; x < x1; x++, i++) { r += data[i*4]; g += data[i*4+1]; b += data[i*4+2]; if (edge) e += edge[i]; cnt++; } }
-      adjust(r / cnt, g / cnt, b / cnt, t);
       const o = cy * W + cx;
-      if (prev) { t[0] = prev.col[o*3] * a + t[0] * (1 - a); t[1] = prev.col[o*3+1] * a + t[1] * (1 - a); t[2] = prev.col[o*3+2] * a + t[2] * (1 - a); }
-      colArr[o*3] = t[0]; colArr[o*3+1] = t[1]; colArr[o*3+2] = t[2];
-      let best = 0, bd = Infinity;
-      for (let c = 0; c < pal.length; c++) { const dr = t[0]-pal[c][0], dg = t[1]-pal[c][1], db = t[2]-pal[c][2]; const d = dr*dr*0.3 + dg*dg*0.59 + db*db*0.11; if (d < bd) { bd = d; best = c; } }
-      if (prev) { const pi = prev.idx[o], q = pal[pi]; const dr = t[0]-q[0], dg = t[1]-q[1], db = t[2]-q[2];
-        if (dr*dr*0.3 + dg*dg*0.59 + db*db*0.11 <= bd * keep + keepAbs) best = pi; }
-      idx[o] = best;
-      if (edge && s.edges) {
-        let cov = e / ((x1 - x0 + y1 - y0) / 2);
-        if (prev) cov = prev.cov[o] * a + cov * (1 - a);
-        covArr[o] = cov;
-        cell[o] = cov >= (prev && prev.raw[o] ? s.fill * 0.7 : s.fill) ? 1 : 0;
+      let r = 0, g = 0, b = 0, eo = 0, ei = 0, cnt = 0;
+      if (pmap) hist.fill(0);
+      for (let y = y0; y < y1; y++) { let i = y * sw + x0;
+        for (let x = x0; x < x1; x++, i++) {
+          r += data[i*4]; g += data[i*4+1]; b += data[i*4+2]; cnt++;
+          if (eO) eo += eO[i];
+          if (eI) ei += eI[i];
+          if (pmap) hist[pmap[i]]++;
+        } }
+      let best;
+      if (pmap) {
+        best = 0; for (let c = 1; c < K; c++) if (hist[c] > hist[best]) best = c;
+        if (prev && hist[prev.idx[o]] >= hist[best] * (1 - 0.6 * s.stab)) best = prev.idx[o];
+      } else {
+        adjust(r / cnt, g / cnt, b / cnt, t);
+        if (prev) { t[0] = prev.col[o*3] * a + t[0] * (1 - a); t[1] = prev.col[o*3+1] * a + t[1] * (1 - a); t[2] = prev.col[o*3+2] * a + t[2] * (1 - a); }
+        colArr[o*3] = t[0]; colArr[o*3+1] = t[1]; colArr[o*3+2] = t[2];
+        best = near(t[0] | 0, t[1] | 0, t[2] | 0);
+        if (prev) { const pi = prev.idx[o]; if (dist(t[0], t[1], t[2], pal[pi]) <= dist(t[0], t[1], t[2], pal[best]) * keep + keepAbs) best = pi; }
       }
+      idx[o] = best;
+      const side = (x1 - x0 + y1 - y0) / 2;   // edge pixels in a cell ≈ line length through it
+      if (eO && s.oOn) { let c = eo / side; if (prev) c = prev.covO[o] * a + c * (1 - a); covO[o] = c; cellO[o] = c >= (prev && prev.rawO[o] ? s.fill * 0.7 : s.fill) ? 1 : 0; }
+      if (eI && s.iOn) { let c = ei / side; if (prev) c = prev.covI[o] * a + c * (1 - a); covI[o] = c; cellI[o] = c >= (prev && prev.rawI[o] ? s.fill * 0.7 : s.fill) ? 1 : 0; }
     }
   }
-  if (isVideo) tState.last = { W, H, pk, ek: ek.slice(ek.indexOf('|')), col: colArr, idx: idx.slice(), cov: covArr, raw: cell.slice() };
-  if (s.edges && s.thin) thin(cell, W, H);
-
-  const out = new Uint8ClampedArray(W * H * 4); let nEdge = 0;
-  const steps = +s.lineStyle;
-  for (let o = 0; o < W * H; o++) {
-    let c = idx[o];
-    if (s.edges && cell[o]) { c = steps >= 99 ? 0 : Math.max(0, c - steps); nEdge++; }
-    let p = pal[c];
-    if (s.view === 'cells' && cell[o]) p = [230, 40, 40];
-    out[o*4] = p[0]; out[o*4+1] = p[1]; out[o*4+2] = p[2]; out[o*4+3] = 255;
+  if (isVideo) tState.last = { sig, col: colArr, idx: idx.slice(), covO, covI, rawO: cellO.slice(), rawI: cellI.slice() };
+  if (s.thin) { if (s.oOn) thin(cellO, W, H); if (s.iOn) thin(cellI, W, H); }
+  if (s.oOn && s.oThick === '2') thicken(cellO, W, H);
+  if (s.oOn && s.iOn) {   // outlines win; drop inner pixels on or touching an outline so lines never double up
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const o = y * W + x; if (!cellI[o]) continue;
+      if (cellO[o] || (x > 0 && cellO[o-1]) || (x < W-1 && cellO[o+1]) || (y > 0 && cellO[o-W]) || (y < H-1 && cellO[o+W])) cellI[o] = 0; }
   }
-  if (s.view === 'cells') {   // export should never contain the red debug colour
-    lastOut = { w: W, h: H, data: new Uint8ClampedArray(W * H * 4) };
-    for (let o = 0; o < W * H; o++) { let c = idx[o]; if (s.edges && cell[o]) c = steps >= 99 ? 0 : Math.max(0, c - steps); const p = pal[c];
-      lastOut.data[o*4] = p[0]; lastOut.data[o*4+1] = p[1]; lastOut.data[o*4+2] = p[2]; lastOut.data[o*4+3] = 255; }
-  } else lastOut = { w: W, h: H, data: out };
 
-  const cv = $('out'), ctx = cv.getContext('2d');
+  const oRGB = hexToRgb(s.oCustom), iRGB = hexToRgb(s.iCustom);
+  const lineCol = (mode, custom, c) => mode === 'custom' ? custom : mode === '99' ? pal[0] : pal[dark[+mode][c]];
+  const out = new Uint8ClampedArray(N * 4), view = s.view === 'cells' ? new Uint8ClampedArray(N * 4) : out;
+  let nO = 0, nI = 0;
+  for (let o = 0; o < N; o++) {
+    const c = idx[o]; let p = pal[c];
+    if (cellO[o]) { p = lineCol(s.oColor, oRGB, c); nO++; }
+    else if (cellI[o]) { p = lineCol(s.iColor, iRGB, c); nI++; }
+    out[o*4] = p[0]; out[o*4+1] = p[1]; out[o*4+2] = p[2]; out[o*4+3] = 255;
+    if (view !== out) { const q = cellO[o] ? [230, 40, 40] : cellI[o] ? [40, 110, 240] : p; view[o*4] = q[0]; view[o*4+1] = q[1]; view[o*4+2] = q[2]; view[o*4+3] = 255; }
+  }
+  lastOut = { w: W, h: H, data: out };
+
   if (s.view === 'source' || s.view === 'edges') {
-    if (cv.width !== sw || cv.height !== sh) { cv.width = sw; cv.height = sh; }
-    if (s.view === 'source') ctx.putImageData(new ImageData(new Uint8ClampedArray(data), sw, sh), 0, 0);
+    if (offscreen.width !== sw || offscreen.height !== sh) { offscreen.width = sw; offscreen.height = sh; }
+    if (s.view === 'source') offscreen.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(data), sw, sh), 0, 0);
     else { const d = new Uint8ClampedArray(sw * sh * 4);
-      for (let i = 0; i < sw * sh; i++) { const v = edge && edge[i] ? 0 : 255; d[i*4] = d[i*4+1] = d[i*4+2] = v; d[i*4+3] = 255; }
-      ctx.putImageData(new ImageData(d, sw, sh), 0, 0); }
-    fit(sw, sh, false);
+      for (let i = 0; i < sw * sh; i++) { const q = eO && eO[i] ? [0, 0, 0] : eI && eI[i] ? [40, 110, 240] : [255, 255, 255]; d[i*4] = q[0]; d[i*4+1] = q[1]; d[i*4+2] = q[2]; d[i*4+3] = 255; }
+      offscreen.getContext('2d').putImageData(new ImageData(d, sw, sh), 0, 0); }
+    present(offscreen, true);
   } else {
-    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
-    ctx.putImageData(new ImageData(out, W, H), 0, 0);
-    fit(W, H, true);
+    if (offscreen.width !== W || offscreen.height !== H) { offscreen.width = W; offscreen.height = H; }
+    offscreen.getContext('2d').putImageData(new ImageData(view, W, H), 0, 0);
+    present(offscreen, false);
   }
   if (recorder) drawRec();
-  if (!exporting) $('info').textContent = `${W}px × ${H}px (${(W*H).toLocaleString()} px) · ${pal.length} colours · ${nEdge.toLocaleString()} outline px · ${isVideo ? 'frame' : 'source'} ${sw}×${sh}`;
-  if (palCache.shownKey !== pk) {
-    palCache.shownKey = pk;
+  if (!exporting) $('info').textContent = `${W}px × ${H}px (${N.toLocaleString()} px) · ${K} colours · ${nO.toLocaleString()} outline px · ${nI.toLocaleString()} inner px · ${isVideo ? 'frame' : 'source'} ${sw}×${sh}`;
+
+  const shownKey = pk + '#' + s.palMode + '#' + s.customPal;
+  if (palCache.shownKey !== shownKey) {
+    palCache.shownKey = shownKey;
     const pe = $('palette'); pe.innerHTML = '';
-    for (const p of pal) { const sp = document.createElement('span'); sp.style.background = `rgb(${p})`; sp.title = `rgb(${p})`; pe.appendChild(sp); }
+    const list = s.palMode === 'custom' ? parseHexList(s.customPal).map(hexToRgb) : pal;
+    list.forEach((p, i) => { const sp = document.createElement('span'); sp.style.background = `rgb(${p})`; sp.title = rgbToHex(p); sp.dataset.i = i; pe.appendChild(sp); });
   }
 }
-function fit(w, h, integer) {
-  const st = $('stage'), aw = st.clientWidth - 32, ah = st.clientHeight - 32;
-  let k = Math.min(aw / w, ah / h);
-  if (integer && k >= 1) k = Math.floor(k);
-  $('out').style.width = Math.max(1, Math.round(w * k)) + 'px';
-  $('out').style.height = Math.max(1, Math.round(h * k)) + 'px';
+
+// Display box depends only on the source's shape and the window size — never on the output width —
+// so the picture stays perfectly still while you drag the width slider.
+function present(img, smooth) {
+  const st = $('stage'), aw = Math.max(1, st.clientWidth - 32), ah = Math.max(1, st.clientHeight - 32);
+  const ar = src.w / src.h; let bw = aw, bh = aw / ar; if (bh > ah) { bh = ah; bw = ah * ar; }
+  bw = Math.floor(bw); bh = Math.floor(bh);
+  const dpr = window.devicePixelRatio || 1, pw = Math.round(bw * dpr), ph = Math.round(bh * dpr);
+  const cv = $('out');
+  cv.style.width = bw + 'px'; cv.style.height = bh + 'px';
+  if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
+  const ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = smooth; ctx.imageSmoothingQuality = 'high';
+  ctx.clearRect(0, 0, pw, ph); ctx.drawImage(img, 0, 0, pw, ph);
 }
 
 let pending = false;
 function schedule() { if (pending) return; pending = true; requestAnimationFrame(() => { pending = false; if (!exporting) render(); }); }
-for (const id of CONTROLS) $(id).addEventListener('input', () => { if (id !== 'view' && $('preset').value) { $('preset').value = ''; $('presetDel').disabled = true; } schedule(); });
+for (const id of CONTROLS) $(id).addEventListener('input', () => { if (id !== 'view') clearPresetSelection(); schedule(); });
 window.addEventListener('resize', schedule);
 
 // ---------- export ----------
@@ -561,7 +755,7 @@ $('dlPng').onclick = async () => {
   const tag = isVideo ? `_t${video.currentTime.toFixed(2)}` : '';
   saveBlob(await toBlob(scaledCanvas(sc)), `pixelart_${w}x${h}${tag}${sc > 1 ? '_' + sc + 'x' : ''}.png`);
 };
-$('reset').onclick = () => { const d = { ...DEFAULTS }; applySettings(d); buildPresetMenu(''); resetTemporal(); schedule(); };
+$('reset').onclick = () => { applySettings({ ...DEFAULTS }); buildPresetMenu(''); resetTemporal(); schedule(); };
 
 function loadJSZip() {
   if (window.JSZip) return Promise.resolve();
@@ -629,7 +823,7 @@ $('dlWebm').onclick = async () => {
 
 // ---------- init ----------
 for (const id of CONTROLS) { const el = $(id); DEFAULTS[id] = el.type === 'checkbox' ? el.checked : el.value; }
-loadSettings(); updateLabels(); buildPresetMenu('');
+loadSettings(); updateLabels(); syncUI(); buildPresetMenu('');
 </script>
 </body>
 </html>
